@@ -804,7 +804,8 @@ const weekOf=c=>U.weeks.findIndex(w=>w.includes(c))+1, dayOf=c=>U.weeks[weekOf(c
 
 /* ---------- sound: soft tones made in the browser, no audio files; one switch, remembered on this device ---------- */
 let AC=null;
-function sfx(kind){if(S.mute)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();
+function iosPlayback(){try{if(navigator.audioSession&&navigator.audioSession.type!=='playback')navigator.audioSession.type='playback'}catch(e){}if(!window.__nvSil){try{const a=document.createElement('audio');a.setAttribute('x-webkit-airplay','deny');a.preload='auto';a.loop=true;a.src='data:audio/wav;base64,UklGRiwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQgAAACAgICAgICAgA==';window.__nvSil=a;const p=a.play();if(p&&p.catch)p.catch(()=>{window.__nvSil=null})}catch(e){}}}
+function sfx(kind){if(S.mute)return;try{iosPlayback();AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();
  const t0=AC.currentTime+.01,out=AC.createGain();out.gain.value=.16;out.connect(AC.destination);
  const note=(f,at,dur,type,vol)=>{const o=AC.createOscillator(),g=AC.createGain();o.type=type||'sine';o.frequency.value=f;
   g.gain.setValueAtTime(0,t0+at);g.gain.linearRampToValueAtTime(vol||1,t0+at+.015);g.gain.exponentialRampToValueAtTime(.0001,t0+at+dur);o.connect(g);g.connect(out);o.start(t0+at);o.stop(t0+at+dur+.05)};
@@ -846,7 +847,7 @@ const LS_GAP=0.32;let LSERR=false,LSEQ=null,LSUI={lid:null,mode:null,i:-1};
 const LSN_L={};(U.listening||[]).forEach(l=>LSN_L[l.id.slice(-4).toLowerCase()]=l);
 const PLAY_I='<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>';
 const STOP_I='<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 7h10v10H7z"/></svg>';
-function lac(){if(!LAC){LAC=new(window.AudioContext||window.webkitAudioContext)();LAC.onstatechange=()=>{if(LAC.state!=='running'&&LSEQ){stopAll();render()}}}if(LAC.state!=='running')LAC.resume();return LAC}
+function lac(){if(!LAC){LAC=new(window.AudioContext||window.webkitAudioContext)();LAC.onstatechange=()=>{if(LAC.state!=='running'&&LSEQ){stopAll();render()}}}if(LAC.state!=='running')LAC.resume();iosPlayback();return LAC}
 function b64buf(b){const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u.buffer}
 function getBuf(t){const f=clipPath(t);if(LBUF[f])return Promise.resolve(LBUF[f]);const k=f.slice(2,-4);
  return(window.CLIPS&&window.CLIPS[k]?Promise.resolve(b64buf(window.CLIPS[k])):fetch(f).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()})).then(b=>new Promise((ok,no)=>lac().decodeAudioData(b,ok,no))).then(buf=>(LBUF[f]=buf))}
@@ -1145,7 +1146,7 @@ function fillStem(i){if(typeof i.stem!=='string'||typeof i.key!=='string'||!i.st
  const keys=i.key.split(' / ');const n=(i.stem.match(/___/g)||[]).length;if(n!==keys.length&&n!==1)return null;
  let k=0;const t=i.stem.replace(/(^|[.!?]\s+)?___/g,(m0,lead)=>{let w=n===1?i.key:keys[k++];if(!lead&&/^(A|An|The|Some|Any)$/.test(w))w=w.toLowerCase();return (lead||'')+w})
   .replace(/\s*\([^)]*\)/g,'');
- const ss=t.split(/(?<=[.!?])\s+/).filter(x=>!/^(Use|Choose|Write|Tap|Type|Find|Put|Pick|Add|Complete|Start|It starts with|It means) /.test(x));
+ const ss=t.replace(/([.!?])\s+/g,'$1\u0000').split('\u0000').filter(x=>!/^(Use|Choose|Write|Tap|Type|Find|Put|Pick|Add|Complete|Start|It starts with|It means) /.test(x));
  const out=ss.join(' ').trim();return out.split(/\s+/).length>=3&&/[.!?]$/.test(out)?out:null}
 function vRead(s){const c=s.code.toLowerCase();setBar([{t:'Back to Learn',alt:1,go:()=>go(`#${c}-learn`)}]);
  const sec=(t,rows)=>rows.length?`<h2>${t}</h2>${rows.map(x=>`<p class="ra">${x}</p>`).join('')}`:'';
@@ -1294,7 +1295,7 @@ function vReflex(){const learned=U.steps.filter(s=>S.learn[s.code]).map(s=>s.cod
 const SK=[['spelling','Spelling','--voc','Yazım'],['reading','Reading','--rea','Okuma'],['grammar','Grammar','--gra','Dil bilgisi'],['vocabulary','Vocabulary','--spk','Kelime']];
 function skillStats(k){const ids=Object.keys(ITEM).filter(i=>ITEM[i].skill===k&&A(i).length);const own=ids.filter(i=>cls(i)==='ok').length,help=ids.filter(i=>cls(i)==='help').length;return{n:ids.length,own,help}}
 function lsEvidence(l,q,st){const prior=l.questions.filter(p=>p.id!==q.id&&st.ans[p.id]?.done).map(p=>p.clue);return{version:1,full:st.fullPlaybackV1===true,transcript:!!st.shown||lsAllAnswered(l,st),clue:!!st.clueUsed,priorFeedback:prior,sharedClue:prior.includes(q.clue)}}
-function lsClass(a,q){if(!a.done||a.tries.at(-1)!==q.key)return'wrong';if(a.tries.length>1)return'help';const e=a.evidence;if(!e||e.version!==1)return'unknown';if(e.transcript||e.clue||e.sharedClue)return'help';return e.full?'own':'unknown'}
+function lsClass(a,q){if(!a.done||a.tries[a.tries.length-1]!==q.key)return'wrong';if(a.tries.length>1)return'help';const e=a.evidence;if(!e||e.version!==1)return'unknown';if(e.transcript||e.clue||e.sharedClue)return'help';return e.full?'own':'unknown'}
 function lsStats(){let n=0,own=0,help=0,unknown=0;(U.listening||[]).forEach(l=>{const st=(S.ls||{})[l.id];if(!st)return;l.questions.forEach(q=>{const a=st.ans[q.id];if(!a||!a.tries.length)return;n++;const c=lsClass(a,q);if(c==='own')own++;else if(c==='help')help++;else if(c==='unknown')unknown++})});return{n,own,help,unknown}}
 const dayOfT=t=>new Date(t).toDateString();
 function laterDay(id){const it=ITEM[id],a=A(id);if(!a.length)return false;const d=dayOfT(a[0].t);
