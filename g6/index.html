@@ -1610,6 +1610,9 @@ function sentencesFor(w){if(SENT[w])return SENT[w];const rx=wordRx(w),rule=/^(Us
  Object.values(U.texts).forEach(t=>splitS(t.text).forEach(take));return SENT[w]=out}
 const gapOf=(x,w)=>esc(x).replace(wordRx(esc(w),'gi'),'$1<span class="gap">&nbsp;</span>');
 const enMark=l=>l.enm?esc(l.enm).replace(/\{w:([^}]*)\}/g,'<span class="hl">$1</span>'):markOf(l.text,l.target);
+const ruleMinus=p=>p.trap?String(p.rule||'').split(/(?<=[.!?])\s+/).filter(x=>!sameT(x,p.trap)).join(' ')||p.rule:p.rule;
+const sameT=(a,b)=>{const n=x=>String(x||'').replace(/\{w:([^}]*)\}/g,'$1').replace(/[^\p{L}\p{N}]+/gu,' ').trim().toLowerCase();return !!n(a)&&n(a)===n(b)};
+const pVis=e=>e.panels.map(p=>({...p,rule:sameT(p.rule,e.why)?'':p.rule,ex:p.ex.filter(x=>!sameT(x,e.why))})).filter(p=>p.ex.length||p.rule);
 const markOf=(x,w)=>esc(x).replace(wordRx(esc(w),'gi'),'$1<span class="hl">$2</span>');
 /* Listen: clips are the book's own files, read into memory and played through Web Audio (the host allows media only from memory) */
 function sha1hex(str){const b=new TextEncoder().encode(str),l=b.length,n=((l+8>>6)+1)*16,w=new Array(n).fill(0);
@@ -1831,7 +1834,7 @@ function vRooms(){setBar();const bd=U.extras.filter(e=>e.items.every(i=>A(i.id).
  <div class="rooms">${ROOMS.map(([k,n,c,d,x])=>`<button class="room" data-go="#${k}" style="--c:var(${c})">${vignette(k)}<h3>${n}</h3><p>${d}</p><span class="rf"><span class="lab">${x}</span><span class="ar">›</span></span></button>`).join('')}</div><button class="feature" data-go="#beyond">${vignette('beyond')}<span class="ft"><span class="lab">A NUVORI extra</span><span class="fh">Beyond the Book</span><span class="fp">Explore one extra lesson for each step.</span></span><span class="fm"><b>${bd}</b><small>of ${U.extras.length} done</small></span></button></div><div class="closing"></div>`}
 function crownStep(s,tab){const tabs=[['learn','Learn'],['practise','Practise'],['check','Check'],['use','Use']];
  const dn={learn:S.learn[s.code],practise:practStatus(s.code)[0]==='Practice finished',check:STEP[s.code].check.every(i=>A(i.id).length),use:s.use.every(u=>S.use[u.id]||heard(u))};
- return`<header class="crown">${backTop()}<div class="narrow"><div class="illustrated"><svg aria-hidden="true" class="placeMark" viewBox="0 0 108 60" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" fill="none">${icon(s.code,53,77)}<path d="M3 51H105m-83 5h64" opacity=".55"/></svg><div><p class="lab">${esc(s.place)} · Step ${num(s.n)} of ${num(U.steps.length)}</p><h1>${esc(s.title)}</h1><p class="goal">${esc(s.goal)}</p></div></div>
+ return`<header class="crown">${backTop()}<div class="narrow"><div class="illustrated"><svg aria-hidden="true" class="placeMark" viewBox="0 0 108 60" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" fill="none">${icon(s.code,53,77)}<path d="M3 51H105m-83 5h64" opacity=".55"/></svg><div><p class="lab">${esc(s.place)} · Step ${num(s.n)} of ${num(U.steps.length)}</p><h1>${esc(s.title)}</h1>${tab==='learn'&&s.scene&&sameT(s.scene.text,s.goal)?'':`<p class="goal">${esc(s.goal)}</p>`}</div></div>
  <nav class="tabs" aria-label="Parts of the step">${tabs.map(([k,n],i)=>`<button class="${k===tab?'on':''} ${dn[k]&&k!==tab?'dn':''}" data-go="#${s.code.toLowerCase()}-${k}"><span class="k">${i+1}</span>${n}${dn[k]&&k!==tab?' ✓':''}</button>`).join('')}</nav></div></header>`}
 
 
@@ -1892,7 +1895,7 @@ function vLearn(s){S.learn[s.code]=S.learn[s.code]||1;save();
  ${s.words.length?`<h2>Words</h2><p class="lead">Listen to each word or phrase.${s.words.some(w=>w.example)?' Open “Example” to see it in a sentence.':''}</p><div class="words">${s.words.map(w=>`<div class="word"><b>${esc(w.w)}${LSN(w.w)}</b><span>${esc(w.d)}</span><i class="trk" lang="tr">${esc(w.tr)}</i>${w.example?`<details><summary>Example</summary><p>${markOf(w.example,w.w)}</p></details>`:''}</div>`).join('')}</div>`:''}
  ${s.spell.length?`<h2>Words to spell</h2><p class="lead">Look at the underlined letters. Then try to spell each word without looking.</p><div class="spells">${s.spell.map(w=>`<div class="spellc"><div class="big">${tricky(w.tricky)}</div><p>${mark(w.note)}</p>${LSN(w.w,'Listen')}</div>`).join('')}</div>`:''}
  ${mini[s.n-1]?miniCard(s.n-1):''}<h2>How the sentences work</h2>
- ${s.patterns.map((p,i)=>`<div class="pat"><span class="pn">${i+1}</span><h3>${mark(p.title)}</h3><p class="rule">${mark(p.rule)}</p><ul>${p.ex.map(e=>`<li>${mark(e)}</li>`).join('')}</ul>${p.trap?`<p class="trap"><b>Watch out.</b> ${mark(p.trap)}</p>`:''}</div>`).join('')}
+ ${s.patterns.map((p,i)=>`<div class="pat"><span class="pn">${i+1}</span><h3>${mark(p.title)}</h3><p class="rule">${mark(ruleMinus(p))}</p><ul>${p.ex.map(e=>`<li>${mark(e)}</li>`).join('')}</ul>${p.trap&&!sameT(p.trap,p.rule)?`<p class="trap"><b>Watch out.</b> ${mark(p.trap)}</p>`:''}</div>`).join('')}
  ${(()=>{const e=U.extras.find(x=>x.step===s.code);return e?`<button class="bcard" style="margin-top:28px" data-go="#${e.code.toLowerCase()}"><span class="bn">✦</span><span class="bt"><b>Beyond the Book · ${esc(e.title)}</b><i>${esc(e.sub)}</i><small>An extra lesson beyond the school book</small></span><span class="bs">›</span></button>`:''})()}
  <button class="bcard rabtn" style="margin-top:18px" data-go="#${s.code.toLowerCase()}-read"><span class="bn">${MIC}</span><span class="bt"><b>Read the whole step aloud</b><i>Practise reading aloud, then record a message for your teacher.</i></span><span class="bs">›</span></button>
  <details class="lines" style="margin-top:14px"><summary>Examples with Turkish translations (${s.lines.length})</summary>${s.lines.map(l=>`<div class="ln" id="${l.id}"><b>${esc(l.target)}</b><p>${enMark(l).split(" · ").join("<br>")} ${LSN(l.text)}</p><p class="tr trk" lang="tr">${mark(l.tr)}</p></div>`).join('')}</details>
@@ -2152,7 +2155,7 @@ function vVocab(){const st=U.steps.filter(s=>F.vocabulary==='all'||s.code===F.vo
 function vGrammar(){const s=STEP[F.grammar];const ids=s.practise.filter(i=>i.skill==='grammar').map(i=>i.id);
  setBar(ids.length?[{t:`Practise this grammar · ${ids.length}`,go:()=>{R=null;startRun('gra'+s.code,ids,'room',{title:'Grammar practice',next:'#grammar',nextT:'Back to the room',again:1});go('#run')}}]:[]);
  return chead('Room · Grammar','Grammar','Choose a step. Read the examples, then build your own sentences.',undefined,'wrap')+
- `<section class="paper"><div class="wrap">${stepFilter('grammar')}${s.patterns.map((p,i)=>`<div class="pat"><span class="pn">${i+1}</span><h3>${mark(p.title)}</h3><p class="rule">${mark(p.rule)}</p><ul>${p.ex.map(e=>`<li>${mark(e)}</li>`).join('')}</ul>${p.trap?`<p class="trap"><b>Watch out.</b> ${mark(p.trap)}</p>`:''}</div>`).join('')}</div></section>`}
+ `<section class="paper"><div class="wrap">${stepFilter('grammar')}${s.patterns.map((p,i)=>`<div class="pat"><span class="pn">${i+1}</span><h3>${mark(p.title)}</h3><p class="rule">${mark(ruleMinus(p))}</p><ul>${p.ex.map(e=>`<li>${mark(e)}</li>`).join('')}</ul>${p.trap&&!sameT(p.trap,p.rule)?`<p class="trap"><b>Watch out.</b> ${mark(p.trap)}</p>`:''}</div>`).join('')}</div></section>`}
 function vReading(){const s=STEP[F.reading];const ids=s.practise.concat(s.check.filter(i=>A(i.id).length)).filter(i=>i.skill==='reading').map(i=>i.id);
  setBar(ids.length?[{t:`Practise reading · ${ids.length}`,go:()=>{R=null;startRun('rea'+s.code,ids,'room',{title:'Reading practice',next:'#reading',nextT:'Back to the room',again:1});go('#run')}}]:[]);
  const all=s.models.concat(s.fresh).filter(m=>!m.label);
@@ -2175,12 +2178,12 @@ function vBeyond(){setBar();return chead('Room · A NUVORI extra','Beyond the Bo
  `<section class="paper"><div class="narrow">${U.extras.map((e,i)=>{const ids=e.items.map(x=>x.id),done=ids.filter(x=>A(x).some(y=>y.ok)).length;
   return`<button class="bcard" data-go="#${e.code.toLowerCase()}"><span class="bn">${i+1}</span><span class="bt"><b>${esc(e.title)}</b><i>${esc(e.sub)}</i><small>Beside step ${num(+e.step.slice(1))} · ${esc(STEP[e.step].title)}</small></span><span class="bs">${done===ids.length?stBadge(['Done','ok']):done?stBadge([`${done} of ${ids.length}`,'prac']):''}</span></button>`}).join('')}</div></section>`}
 function vExtra(e,tab){const ids=e.items.map(i=>i.id);
- const crown=`<header class="crown">${top('#beyond','Beyond the Book')}<div class="narrow"><p class="lab">Beyond the Book · Beside step ${num(+e.step.slice(1))}</p><h1>${esc(e.title)}</h1><p class="goal">${esc(e.sub)}</p>
+ const crown=`<header class="crown">${top('#beyond','Beyond the Book')}<div class="narrow"><p class="lab">Beyond the Book · Beside step ${num(+e.step.slice(1))}</p><h1>${esc(e.title)}</h1>${pVis(e).some(p=>sameT(p.title,e.sub))?'':`<p class="goal">${esc(e.sub)}</p>`}
  <nav class="tabs">${[['learn','Learn'],['practise','Practise']].map(([k,n],i)=>`<button class="${k===tab?'on':''}" data-go="#${e.code.toLowerCase()}${k==='learn'?'':'-practise'}"><span class="k">${i+1}</span>${n}</button>`).join('')}</nav></div></header>`;
  if(tab==='practise'){startRun('X'+e.code,ids,'practise',{title:e.title,next:'#beyond',nextT:'Back to Beyond the Book',again:1});return crown+`<section class="paper"><div class="narrow">${runner()}</div></section>`}
  setBar([{t:`Practise · ${pl(ids.length,'question')}`,go:()=>go(`#${e.code.toLowerCase()}-practise`)}]);
  return crown+`<section class="paper"><div class="narrow"><div class="card scene" style="grid-template-columns:44px minmax(0,1fr)"><div class="av" style="width:44px;height:44px;font-size:21px;background:var(--bronze)">✦</div><div><p>${mark(e.why)}</p></div></div>
- ${e.panels.map((p,i)=>`<div class="pat"><span class="pn">${i+1}</span><h3>${mark(p.title)}</h3>${p.rule?`<p class="rule">${mark(p.rule)}</p>`:'<span></span>'}<ul>${p.ex.map(x=>`<li>${mark(x)}</li>`).join('')}</ul></div>`).join('')}
+ ${pVis(e).map((p,i)=>`<div class="pat"><span class="pn">${i+1}</span><h3>${mark(p.title)}</h3>${p.rule?`<p class="rule">${mark(p.rule)}</p>`:'<span></span>'}<ul>${p.ex.map(x=>`<li>${mark(x)}</li>`).join('')}</ul></div>`).join('')}
  ${e.trap?`<p class="pat trap" style="display:block"><b>Watch out.</b> ${mark(e.trap)}</p>`:''}</div></section>`}
 
 /* ---------- Word Deck ---------- */
